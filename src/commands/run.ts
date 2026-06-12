@@ -1,10 +1,9 @@
 import { outro } from "@clack/prompts";
 import pc from "picocolors";
+import { basename } from "node:path";
 import { logger } from "../utils/logger.js";
-import { strategize } from "../pipeline/strategist.js";
-import { loadSkills } from "../pipeline/skill-loader.js";
-import { weave } from "../pipeline/weaver.js";
-import { critique } from "../pipeline/critic.js";
+import { executePipeline } from "../pipeline/executor.js";
+import { dbService } from "../db/index.js";
 
 export interface RunOptions {
   task: string;
@@ -15,50 +14,51 @@ export interface RunOptions {
 export async function runCommand(opts: RunOptions): Promise<void> {
   const { task, skills: explicitSkills } = opts;
 
+  const taskId = "run_" + Math.random().toString(36).substring(2, 11);
+  const project = basename(process.cwd());
+
+  dbService.addTask({
+    id: taskId,
+    project,
+    directory: process.cwd(),
+    task,
+    priority: 0,
+  });
+  dbService.updateTaskStatus(taskId, "running");
+
   logger.info(`Task: "${task}"`);
 
-  // Phase 1: Strategist — plan and detect skills
-  logger.info("Strategist: analyzing task and project...", "strategist");
-  const strategy = strategize(task, explicitSkills);
-
-  switch (strategy.source) {
-    case "explicit":
-      logger.info(`Using explicit skills: ${strategy.skills.join(", ")}`, "strategist");
-      break;
-    case "auto-detect":
-      logger.info(`Auto-detected skills from project + keywords: ${strategy.skills.join(", ")}`, "strategist");
-      break;
-    case "none":
-      logger.info("No skills auto-detected. Running without skill context.", "strategist");
-      break;
-  }
-
-  // Phase 2: Skill Loader — find and load skill files
-  const loadedSkills = loadSkills(strategy.skills);
-  if (loadedSkills.length > 0) {
-    logger.info(`Loaded ${loadedSkills.length} skill(s): ${loadedSkills.map(s => s.name).join(", ")}`, "skill-loader");
-  } else if (strategy.skills.length > 0) {
-    logger.warn("Requested skills not found on disk. Running without them.", "skill-loader");
-  }
-
-  // Phase 3: Weaver — execute via opencode
-  logger.info("Weaver: spawning agent...", "weaver");
-  const weaverResult = await weave(strategy, loadedSkills);
-
-  // Phase 4: Critic — review output
-  logger.info("Critic: reviewing output...", "critic");
-  const criticResult = critique(weaverResult);
+  const result = await executePipeline(task, explicitSkills, process.cwd());
 
   // Results
-  if (criticResult.passed) {
+  if (result.success) {
+    dbService.updateTaskStatus(taskId, "done", {
+      exitCode: result.exitCode,
+      output: result.output,
+    });
+    dbService.addResult({
+      id: "res_" + Math.random().toString(36).substring(2, 11),
+      task_id: taskId,
+      agent: "opencode",
+      skills_used: JSON.stringify(result.skillsUsed),
+      exit_code: result.exitCode ?? null,
+      output_summary: result.feedback,
+      files_changed: null,
+    });
+
     outro(
       pc.green("✓ Task completed") +
-      `\n${pc.dim(`Duration: ${(weaverResult.durationMs / 1000).toFixed(1)}s`)}`
+      `\n${pc.dim(`Duration: ${(result.durationMs / 1000).toFixed(1)}s`)}`
     );
   } else {
+    dbService.updateTaskStatus(taskId, "failed", {
+      exitCode: result.exitCode,
+      output: result.output,
+    });
+
     outro(
       pc.red("✖ Task failed") +
-      `\n${pc.dim(criticResult.feedback)}`
+      `\n${pc.dim(result.feedback)}`
     );
     process.exit(1);
   }

@@ -1,6 +1,7 @@
 import { execa } from "execa";
 import pc from "picocolors";
 import { logger } from "../utils/logger.js";
+import { readConfig } from "../utils/config.js";
 import type { LoadedSkill } from "./skill-loader.js";
 import type { StrategistResult } from "./strategist.js";
 
@@ -42,7 +43,8 @@ export interface WeaverResult {
  */
 export async function weave(
   strategistResult: StrategistResult,
-  skills: LoadedSkill[]
+  skills: LoadedSkill[],
+  cwd?: string
 ): Promise<WeaverResult> {
   const startTime = Date.now();
 
@@ -75,14 +77,31 @@ export async function weave(
 
   const fullPrompt = promptParts.join("\n");
 
-  logger.info("Spawning opencode...", "weaver");
+  const config = readConfig();
+  const defaultAgentName = config.agent?.default || "opencode";
+  const agentBackend = config.agent?.backends?.[defaultAgentName] || { command: "opencode run" };
+
+  const commandParts = agentBackend.command.split(" ");
+  const bin = commandParts[0];
+  const baseArgs = commandParts.slice(1);
+
+  const args = [...baseArgs];
+  if (bin === "opencode") {
+    if (!args.includes("--dangerously-skip-permissions")) {
+      args.push("--dangerously-skip-permissions");
+    }
+  }
+  args.push(fullPrompt);
+
+  logger.info(`Spawning agent: ${defaultAgentName} (${bin})...`, "weaver");
   logger.debug(`Prompt (first 200 chars): ${fullPrompt.slice(0, 200)}...`, "weaver");
 
   try {
-    const child = execa("opencode", ["run", "--dangerously-skip-permissions", fullPrompt], {
+    const child = execa(bin, args, {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 10 * 60 * 1000, // 10 minutes
       reject: false,
+      cwd: cwd || process.cwd(),
     });
 
     const prefix = pc.gray("[weaver]");

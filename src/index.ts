@@ -4,6 +4,13 @@ import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { initCommand } from "./commands/init.js";
 import { runCommand } from "./commands/run.js";
+import { historyCommand } from "./commands/history.js";
+import { addCommand } from "./commands/add.js";
+import { startCommand } from "./commands/start.js";
+import { stopCommand } from "./commands/stop.js";
+import { statusCommand } from "./commands/status.js";
+import { logsCommand } from "./commands/logs.js";
+import { serveCommand } from "./commands/serve.js";
 import { logger } from "./utils/logger.js";
 
 async function main() {
@@ -59,43 +66,85 @@ async function main() {
       }
     )
 
-    // loop add (placeholder for Phase 2)
+    // loop history
+    .command(
+      "history",
+      "Show past task execution history",
+      () => {},
+      async () => {
+        await historyCommand();
+      }
+    )
+
+    // loop add
     .command(
       "add <task>",
-      "Add a task to the queue (coming in Phase 2)",
-      () => {},
-      () => {
-        logger.info("Queue system coming in Phase 2. For now, use `loop run`.");
+      "Add a task to the queue",
+      (yargs) => {
+        yargs
+          .positional("task", {
+            describe: "Task description for the agent",
+            type: "string",
+            demandOption: true,
+          })
+          .option("priority", {
+            alias: "p",
+            describe: "Priority of the task (higher runs first)",
+            type: "number",
+            default: 0,
+          });
+      },
+      async (argv) => {
+        await addCommand({
+          task: argv.task as string,
+          priority: argv.priority as number,
+        });
       }
     )
 
-    // loop start (placeholder for Phase 2)
+    // loop start
     .command(
       "start",
-      "Start the worker pool (coming in Phase 2)",
+      "Start the background worker pool",
       () => {},
-      () => {
-        logger.info("Worker pool coming in Phase 2. For now, use `loop run`.");
+      async () => {
+        await startCommand();
       }
     )
 
-    // loop stop (placeholder for Phase 2)
+    // loop stop
     .command(
       "stop",
-      "Stop the worker pool (coming in Phase 2)",
+      "Stop the background worker pool",
       () => {},
-      () => {
-        logger.info("Worker pool coming in Phase 2.");
+      async () => {
+        await stopCommand();
       }
     )
 
-    // loop status (placeholder for Phase 2)
+    // loop status
     .command(
       "status",
-      "Show queue and worker status (coming in Phase 2)",
+      "Show queue and worker status",
       () => {},
-      () => {
-        logger.info("Status dashboard coming in Phase 2.");
+      async () => {
+        await statusCommand();
+      }
+    )
+
+    // loop logs
+    .command(
+      "logs <taskId>",
+      "Show execution logs for a task ID",
+      (yargs) => {
+        yargs.positional("taskId", {
+          describe: "The ID of the task to view logs for",
+          type: "string",
+          demandOption: true,
+        });
+      },
+      async (argv) => {
+        await logsCommand(argv.taskId as string);
       }
     )
 
@@ -109,13 +158,13 @@ async function main() {
       }
     )
 
-    // loop serve (placeholder for Phase 3)
+    // loop serve
     .command(
       "serve",
-      "Start the web dashboard (coming in Phase 3)",
+      "Start the web dashboard",
       () => {},
-      () => {
-        logger.info("Web dashboard coming in Phase 3.");
+      async () => {
+        await serveCommand();
       }
     )
 

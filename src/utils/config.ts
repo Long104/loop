@@ -3,6 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 
+export interface AgentBackend {
+  command: string;
+}
+
 export interface LoopConfig {
   workers: number;
   default_agent: string;
@@ -11,6 +15,10 @@ export interface LoopConfig {
   auto_load_skills: boolean;
   max_retries: number;
   timeout_minutes: number;
+  agent?: {
+    default: string;
+    backends: Record<string, AgentBackend>;
+  };
 }
 
 const LOOP_DIR = join(homedir(), ".loop");
@@ -29,6 +37,17 @@ export const DEFAULT_CONFIG: LoopConfig = {
   auto_load_skills: true,
   max_retries: 2,
   timeout_minutes: 10,
+  agent: {
+    default: "opencode",
+    backends: {
+      opencode: {
+        command: "opencode run",
+      },
+      "claude-code": {
+        command: "claude -p",
+      },
+    },
+  },
 };
 
 export function getLoopDir(): string {
