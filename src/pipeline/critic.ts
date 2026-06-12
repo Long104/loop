@@ -15,7 +15,7 @@ export interface CriticResult {
 export function critique(weaverResult: WeaverResult): CriticResult {
   const { success, output, exitCode, durationMs } = weaverResult;
 
-  logger.info(`Agent completed in ${(durationMs / 1000).toFixed(1)}s (exit: ${exitCode})`);
+  logger.info(`Agent completed in ${(durationMs / 1000).toFixed(1)}s (exit: ${exitCode})`, "critic");
 
   // Basic checks
   if (!success) {

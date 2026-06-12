@@ -1,7 +1,34 @@
 import { execa } from "execa";
+import pc from "picocolors";
 import { logger } from "../utils/logger.js";
 import type { LoadedSkill } from "./skill-loader.js";
 import type { StrategistResult } from "./strategist.js";
+
+class LinePrefixStreamer {
+  private buffer = "";
+  private prefix: string;
+
+  constructor(prefix: string) {
+    this.prefix = prefix;
+  }
+
+  write(chunk: string) {
+    this.buffer += chunk;
+    const lines = this.buffer.split("\n");
+    this.buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      console.log(`${this.prefix} ${line}`);
+    }
+  }
+
+  flush() {
+    if (this.buffer.trim().length > 0) {
+      console.log(`${this.prefix} ${this.buffer}`);
+      this.buffer = "";
+    }
+  }
+}
 
 export interface WeaverResult {
   success: boolean;
@@ -48,15 +75,18 @@ export async function weave(
 
   const fullPrompt = promptParts.join("\n");
 
-  logger.info("Spawning opencode...");
-  logger.debug(`Prompt (first 200 chars): ${fullPrompt.slice(0, 200)}...`);
+  logger.info("Spawning opencode...", "weaver");
+  logger.debug(`Prompt (first 200 chars): ${fullPrompt.slice(0, 200)}...`, "weaver");
 
   try {
-    const child = execa("opencode", ["run", fullPrompt], {
-      stdio: ["pipe", "pipe", "pipe"],
+    const child = execa("opencode", ["run", "--dangerously-skip-permissions", fullPrompt], {
+      stdio: ["ignore", "pipe", "pipe"],
       timeout: 10 * 60 * 1000, // 10 minutes
       reject: false,
     });
+
+    const prefix = pc.gray("[weaver]");
+    const streamer = new LinePrefixStreamer(prefix);
 
     // Stream output to console as it arrives
     let output = "";
@@ -64,24 +94,25 @@ export async function weave(
       child.stdout.on("data", (chunk: Buffer) => {
         const text = chunk.toString();
         output += text;
-        process.stdout.write(text);
+        streamer.write(text);
       });
     }
     if (child.stderr) {
       child.stderr.on("data", (chunk: Buffer) => {
         const text = chunk.toString();
         output += text;
-        process.stderr.write(text);
+        streamer.write(text);
       });
     }
 
     const result = await child;
+    streamer.flush();
     const durationMs = Date.now() - startTime;
 
     return {
       success: result.exitCode === 0,
       output,
-      exitCode: result.exitCode,
+      exitCode: result.exitCode ?? null,
       durationMs,
     };
   } catch (error) {

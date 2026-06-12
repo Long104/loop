@@ -48,7 +48,7 @@ async function main() {
       },
       async (argv) => {
         const skills = argv.skill
-          ? argv.skill.split(",").map((s: string) => s.trim())
+          ? (argv.skill as string).split(",").map((s: string) => s.trim())
           : undefined;
 
         await runCommand({

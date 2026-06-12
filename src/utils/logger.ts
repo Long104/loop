@@ -9,15 +9,16 @@ const PREFIXES: Record<LogLevel, string> = {
   debug: pc.gray("◆"),
 };
 
-export function log(level: LogLevel, message: string): void {
+export function log(level: LogLevel, message: string, scope?: string): void {
   const timestamp = new Date().toLocaleTimeString();
   const prefix = PREFIXES[level];
-  console.error(`${pc.gray(`[${timestamp}]`)} ${prefix} ${message}`);
+  const scopeTag = scope ? ` ${pc.magenta(`[${scope}]`)}` : "";
+  console.error(`${pc.gray(`[${timestamp}]`)} ${prefix}${scopeTag} ${message}`);
 }
 
 export const logger = {
-  info: (msg: string) => log("info", msg),
-  warn: (msg: string) => log("warn", msg),
-  error: (msg: string) => log("error", msg),
-  debug: (msg: string) => log("debug", msg),
+  info: (msg: string, scope?: string) => log("info", msg, scope),
+  warn: (msg: string, scope?: string) => log("warn", msg, scope),
+  error: (msg: string, scope?: string) => log("error", msg, scope),
+  debug: (msg: string, scope?: string) => log("debug", msg, scope),
 };

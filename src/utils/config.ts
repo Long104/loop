@@ -23,6 +23,7 @@ export const DEFAULT_CONFIG: LoopConfig = {
   skill_sources: [
     "~/.loop/skills",
     ".opencode/skills",
+    "~/.config/.opencode/skills",
     "~/.agents/skills",
   ],
   auto_load_skills: true,

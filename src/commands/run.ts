@@ -18,35 +18,35 @@ export async function runCommand(opts: RunOptions): Promise<void> {
   logger.info(`Task: "${task}"`);
 
   // Phase 1: Strategist — plan and detect skills
-  logger.info("Strategist: analyzing task and project...");
+  logger.info("Strategist: analyzing task and project...", "strategist");
   const strategy = strategize(task, explicitSkills);
 
   switch (strategy.source) {
     case "explicit":
-      logger.info(`Using explicit skills: ${strategy.skills.join(", ")}`);
+      logger.info(`Using explicit skills: ${strategy.skills.join(", ")}`, "strategist");
       break;
     case "auto-detect":
-      logger.info(`Auto-detected skills from project + keywords: ${strategy.skills.join(", ")}`);
+      logger.info(`Auto-detected skills from project + keywords: ${strategy.skills.join(", ")}`, "strategist");
       break;
     case "none":
-      logger.info("No skills auto-detected. Running without skill context.");
+      logger.info("No skills auto-detected. Running without skill context.", "strategist");
       break;
   }
 
   // Phase 2: Skill Loader — find and load skill files
   const loadedSkills = loadSkills(strategy.skills);
   if (loadedSkills.length > 0) {
-    logger.info(`Loaded ${loadedSkills.length} skill(s): ${loadedSkills.map(s => s.name).join(", ")}`);
+    logger.info(`Loaded ${loadedSkills.length} skill(s): ${loadedSkills.map(s => s.name).join(", ")}`, "skill-loader");
   } else if (strategy.skills.length > 0) {
-    logger.warn("Requested skills not found on disk. Running without them.");
+    logger.warn("Requested skills not found on disk. Running without them.", "skill-loader");
   }
 
   // Phase 3: Weaver — execute via opencode
-  logger.info("Weaver: spawning agent...");
+  logger.info("Weaver: spawning agent...", "weaver");
   const weaverResult = await weave(strategy, loadedSkills);
 
   // Phase 4: Critic — review output
-  logger.info("Critic: reviewing output...");
+  logger.info("Critic: reviewing output...", "critic");
   const criticResult = critique(weaverResult);
 
   // Results

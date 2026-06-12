@@ -15,6 +15,7 @@
   "dependencies": {
     "@clack/prompts": "^0.9.0",
     "execa": "^9.5.0",
+    "loop": "link:",
     "picocolors": "^1.1.0",
     "yaml": "^2.6.0",
     "yargs": "^17.7.0"

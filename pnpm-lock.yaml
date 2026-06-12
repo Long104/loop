@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  loop: 'link:'
+
 importers:
 
   .:
@@ -14,6 +17,9 @@ importers:
       execa:
         specifier: ^9.5.0
         version: 9.6.1
+      loop:
+        specifier: 'link:'
+        version: 'link:'
       picocolors:
         specifier: ^1.1.0
         version: 1.1.1
