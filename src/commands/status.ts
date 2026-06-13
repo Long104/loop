@@ -3,30 +3,30 @@ import { join } from "node:path";
 import pc from "picocolors";
 import { getLoopDir } from "../utils/config.js";
 import { dbService } from "../db/index.js";
+import { getPoolStatus } from "../queue/worker-pool.js";
 
 export async function statusCommand(): Promise<void> {
   const loopDir = getLoopDir();
-  const pidFile = join(loopDir, "worker.pid");
-
-  let workerStatus = pc.red("OFFLINE");
-  let pidInfo = "";
-
-  if (existsSync(pidFile)) {
-    const pidStr = readFileSync(pidFile, "utf-8").trim();
-    const pid = parseInt(pidStr, 10);
-    if (!isNaN(pid)) {
-      try {
-        process.kill(pid, 0); // Check if process exists
-        workerStatus = pc.green("RUNNING");
-        pidInfo = pc.gray(`(PID: ${pid})`);
-      } catch {
-        workerStatus = pc.yellow("STALE (Dead PID)");
-      }
-    }
-  }
+  const poolStatus = getPoolStatus();
 
   console.log(pc.bold("\nLoop Orchestrator Status:"));
-  console.log(`Worker Pool:   ${workerStatus} ${pidInfo}\n`);
+
+  // Worker Pool
+  if (poolStatus.running) {
+    console.log(`Worker Pool:   ${pc.green("RUNNING")} (${pc.gray(`${poolStatus.workers.filter(w => w.alive).length}/${poolStatus.count} workers alive)`)}`);
+    console.log();
+    console.log(pc.bold("  Workers:"));
+    for (const w of poolStatus.workers) {
+      const status = w.alive ? pc.green("● alive") : pc.red("○ dead");
+      console.log(`    Worker #${w.index}  ${status}  ${pc.gray(`(PID: ${w.pid})`)}`);
+    }
+    if (poolStatus.started_at) {
+      console.log(`  ${pc.gray(`Pool started: ${poolStatus.started_at}`)}`);
+    }
+  } else {
+    console.log(`Worker Pool:   ${pc.red("OFFLINE")}`);
+  }
+  console.log();
 
   // Print Queue status
   const pending = dbService.getPendingTasks();

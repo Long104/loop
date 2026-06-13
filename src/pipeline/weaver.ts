@@ -36,17 +36,40 @@ export interface WeaverResult {
   output: string;
   exitCode: number | null;
   durationMs: number;
+  agentUsed: string;
 }
 
 /**
- * Assemble the full prompt and spawn opencode to execute the task.
+ * Resolve the backend command for a given agent name from config.
+ */
+function resolveAgentCommand(agentName: string): { bin: string; args: string[] } {
+  const config = readConfig();
+  const backend = config.agent?.backends?.[agentName];
+
+  if (backend?.command) {
+    const parts = backend.command.split(" ");
+    return { bin: parts[0], args: parts.slice(1) };
+  }
+
+  // Fallback: treat agentName as the binary itself
+  return { bin: agentName, args: [] };
+}
+
+/**
+ * Assemble the full prompt and spawn the specified agent to execute the task.
  */
 export async function weave(
   strategistResult: StrategistResult,
   skills: LoadedSkill[],
-  cwd?: string
+  cwd?: string,
+  agentName?: string
 ): Promise<WeaverResult> {
   const startTime = Date.now();
+
+  // Resolve which agent to use
+  const config = readConfig();
+  const effectiveAgent = agentName || config.agent?.default || "opencode";
+  const { bin, args } = resolveAgentCommand(effectiveAgent);
 
   // Build the system prompt
   const promptParts: string[] = [
@@ -70,34 +93,28 @@ export async function weave(
     promptParts.push(`PLAN: ${strategistResult.plan}`);
   }
 
+  const workDir = cwd || process.cwd();
   promptParts.push("");
   promptParts.push(
-    "Work in the current directory. When you are done, output a summary of what you did."
+    `Work in the directory: ${workDir}. Always use this path when creating or modifying files. When you are done, output a summary of what you did.`
   );
 
   const fullPrompt = promptParts.join("\n");
 
-  const config = readConfig();
-  const defaultAgentName = config.agent?.default || "opencode";
-  const agentBackend = config.agent?.backends?.[defaultAgentName] || { command: "opencode run" };
-
-  const commandParts = agentBackend.command.split(" ");
-  const bin = commandParts[0];
-  const baseArgs = commandParts.slice(1);
-
-  const args = [...baseArgs];
+  // Build final args
+  const agentArgs = [...args];
   if (bin === "opencode") {
-    if (!args.includes("--dangerously-skip-permissions")) {
-      args.push("--dangerously-skip-permissions");
+    if (!agentArgs.includes("--dangerously-skip-permissions")) {
+      agentArgs.push("--dangerously-skip-permissions");
     }
   }
-  args.push(fullPrompt);
+  agentArgs.push(fullPrompt);
 
-  logger.info(`Spawning agent: ${defaultAgentName} (${bin})...`, "weaver");
+  logger.info(`Spawning agent: ${effectiveAgent} (${bin})...`, "weaver");
   logger.debug(`Prompt (first 200 chars): ${fullPrompt.slice(0, 200)}...`, "weaver");
 
   try {
-    const child = execa(bin, args, {
+    const child = execa(bin, agentArgs, {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 10 * 60 * 1000, // 10 minutes
       reject: false,
@@ -133,6 +150,7 @@ export async function weave(
       output,
       exitCode: result.exitCode ?? null,
       durationMs,
+      agentUsed: effectiveAgent,
     };
   } catch (error) {
     const durationMs = Date.now() - startTime;
@@ -141,6 +159,7 @@ export async function weave(
       output: String(error),
       exitCode: null,
       durationMs,
+      agentUsed: effectiveAgent,
     };
   }
 }

@@ -17,7 +17,7 @@ async function main() {
   await yargs(hideBin(process.argv))
     .scriptName("loop")
     .usage("$0 <command> [options]")
-    .version("0.1.0")
+    .version("0.1.1")
     .alias("v", "version")
 
     // loop init

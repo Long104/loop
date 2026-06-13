@@ -16,6 +16,7 @@ function getSkillDirs(): string[] {
   return [
     join(homedir(), ".loop", "skills"),
     join(process.cwd(), ".opencode", "skills"),
+    join(homedir(), ".config", ".opencode", "skills"),
     join(homedir(), ".agents", "skills"),
   ];
 }

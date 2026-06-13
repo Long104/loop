@@ -140,5 +140,20 @@ export const dbService = {
     const database = getDb();
     const stmt = database.prepare(`SELECT * FROM tasks ORDER BY created_at DESC`);
     return stmt.all() as TaskRow[];
+  },
+
+  /**
+   * Reset any tasks stuck in "running" status (from a previous crash/kill) to "failed".
+   * Call this on worker boot and before any run command to prevent stale locks.
+   */
+  resetStaleTasks(): void {
+    const database = getDb();
+    const now = new Date().toISOString();
+    const result = database.prepare(
+      `UPDATE tasks SET status = 'failed', finished_at = ?, output = 'Reset: process was killed before completion' WHERE status = 'running'`
+    ).run(now);
+    if (result.changes > 0) {
+      logger.info(`Reset ${result.changes} stale running task(s) to failed`, "db");
+    }
   }
 };
