@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, openSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getLoopDir } from "../utils/config.js";
@@ -30,13 +30,16 @@ export async function startCommand(): Promise<void> {
   logger.info("Starting worker daemon in background...");
 
   const tsxWorkerPath = join(__dirname, "../queue/worker.ts");
+  const logFile = join(loopDir, "worker.log");
+  const logFd = openSync(logFile, "a");
 
   const child = spawn("npx", ["tsx", tsxWorkerPath], {
     detached: true,
-    stdio: "ignore",
+    stdio: ["ignore", logFd, logFd],
   });
 
   child.unref();
 
   logger.info(`Worker daemon process spawned. (PID: ${child.pid})`);
+  logger.info(`Worker logs redirected to: ${logFile}`);
 }

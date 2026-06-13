@@ -21,8 +21,9 @@ export function getDb(): Database.Database {
   const dbPath = join(loopDir, "loop.db");
   db = new Database(dbPath);
   
-  // Enable foreign keys
+  // Enable foreign keys and WAL mode for concurrency
   db.pragma("foreign_keys = ON");
+  db.pragma("journal_mode = WAL");
 
   // Run schema initialization
   try {
