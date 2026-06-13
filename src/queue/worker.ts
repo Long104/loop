@@ -105,7 +105,7 @@ async function runWorker() {
           return task;
         }
         return null;
-      })();
+      }).immediate();
 
       if (currentTask && !shuttingDown) {
         logger.info(`[Worker #${WORKER_INDEX}] Popped task: ${currentTask.id} ("${currentTask.task}")`, "worker");
