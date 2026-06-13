@@ -43,7 +43,8 @@ async function runWorker() {
       if (currentTask) {
         logger.info(`Popped task: ${currentTask.id} ("${currentTask.task}")`, "worker");
         
-        const result = await executePipeline(currentTask.task, undefined, currentTask.directory);
+        const cwd = currentTask.directory && currentTask.directory.trim().length > 0 ? currentTask.directory : undefined;
+        const result = await executePipeline(currentTask.task, undefined, cwd);
         
         if (result.success) {
           dbService.updateTaskStatus(currentTask.id, "done", {
