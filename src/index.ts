@@ -11,6 +11,9 @@ import { stopCommand } from "./commands/stop.js";
 import { statusCommand } from "./commands/status.js";
 import { logsCommand } from "./commands/logs.js";
 import { serveCommand } from "./commands/serve.js";
+import { listCommand } from "./commands/list.js";
+import { cancelCommand } from "./commands/cancel.js";
+import { deleteCommand } from "./commands/delete.js";
 import { logger } from "./utils/logger.js";
 
 async function main() {
@@ -165,6 +168,48 @@ async function main() {
       () => {},
       async () => {
         await serveCommand();
+      }
+    )
+
+    // loop list
+    .command(
+      "list",
+      "Show tasks grouped by status",
+      () => {},
+      async () => {
+        await listCommand();
+      }
+    )
+
+    // loop cancel
+    .command(
+      "cancel <id>",
+      "Cancel a pending or running task (moves to failed)",
+      (yargs) => {
+        yargs.positional("id", {
+          describe: "Task ID to cancel",
+          type: "string",
+          demandOption: true,
+        });
+      },
+      async (argv) => {
+        await cancelCommand(argv.id as string);
+      }
+    )
+
+    // loop delete
+    .command(
+      "delete <id>",
+      "Permanently delete a task from the database",
+      (yargs) => {
+        yargs.positional("id", {
+          describe: "Task ID to delete",
+          type: "string",
+          demandOption: true,
+        });
+      },
+      async (argv) => {
+        await deleteCommand(argv.id as string);
       }
     )
 

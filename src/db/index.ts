@@ -155,5 +155,64 @@ export const dbService = {
     if (result.changes > 0) {
       logger.info(`Reset ${result.changes} stale running task(s) to failed`, "db");
     }
+  },
+
+  /**
+   * Delete a task from the database entirely.
+   */
+  deleteTask(id: string): boolean {
+    const database = getDb();
+    const result = database.prepare(`DELETE FROM tasks WHERE id = ?`).run(id);
+    if (result.changes === 0) {
+      logger.warn(`Task not found for deletion: ${id}`, "db");
+      return false;
+    }
+    logger.info(`Deleted task: ${id}`, "db");
+    return true;
+  },
+
+  /**
+   * Cancel a task: set status to 'failed' with a cancellation reason.
+   * Running tasks get killed by the worker separately.
+   */
+  cancelTask(id: string): boolean {
+    const database = getDb();
+    const now = new Date().toISOString();
+    const task = database.prepare(`SELECT * FROM tasks WHERE id = ?`).get(id) as TaskRow | undefined;
+    if (!task) {
+      logger.warn(`Task not found for cancellation: ${id}`, "db");
+      return false;
+    }
+    const result = database.prepare(
+      `UPDATE tasks SET status = 'failed', finished_at = ?, output = 'Cancelled by user' WHERE id = ? AND status IN ('pending', 'running')`
+    ).run(now, id);
+    if (result.changes === 0) {
+      logger.warn(`Task ${id} is already in a final state (${task.status}), cannot cancel`, "db");
+      return false;
+    }
+    logger.info(`Cancelled task: ${id}`, "db");
+    return true;
+  },
+
+  /**
+   * Search pending tasks by keyword (for duplicate detection in loop add).
+   */
+  searchPendingTasks(query: string): TaskRow[] {
+    const database = getDb();
+    const stmt = database.prepare(
+      `SELECT * FROM tasks WHERE status = 'pending' AND task LIKE ? ORDER BY priority DESC, created_at ASC`
+    );
+    return stmt.all(`%${query}%`) as TaskRow[];
+  },
+
+  /**
+   * Get tasks filtered by status, ordered by creation date descending.
+   */
+  getTasksByStatus(status: TaskRow['status']): TaskRow[] {
+    const database = getDb();
+    const stmt = database.prepare(
+      `SELECT * FROM tasks WHERE status = ? ORDER BY created_at DESC`
+    );
+    return stmt.all(status) as TaskRow[];
   }
 };
