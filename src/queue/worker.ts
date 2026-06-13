@@ -147,9 +147,9 @@ async function runWorker() {
       inFlightTask = null;
     }
 
-    // Poll every 500ms for near-instant task pickup
+    // Poll every 2 seconds (only if not shutting down)
     if (!shuttingDown) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
 }
