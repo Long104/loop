@@ -34,6 +34,95 @@ beforeEach(() => {
 });
 
 describe("critique", () => {
+  describe("logger calls", () => {
+    it("logs agent completion with duration and exit code", async () => {
+      mockGitStatus("");
+      existsSyncMock.mockReturnValue(false);
+      const { logger } = await import("../utils/logger.js");
+      await critique({ ...baseWeaverResult, durationMs: 3000, exitCode: 0 });
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("3.0s"),
+        "critic",
+      );
+    });
+
+    it("logs file change count when git status returns changes", async () => {
+      mockGitStatus(" M a.ts\n M b.ts\n M c.ts\n");
+      existsSyncMock.mockReturnValue(false);
+      const { logger } = await import("../utils/logger.js");
+      await critique(baseWeaverResult);
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("3 file change(s)"),
+        "critic",
+      );
+    });
+
+    it("logs successful tsc compilation", async () => {
+      mockGitStatus("");
+      existsSyncMock.mockReturnValue(true);
+      const { logger } = await import("../utils/logger.js");
+      execaMock
+        .mockResolvedValueOnce({ exitCode: 0, stdout: "", stderr: "" })
+        .mockResolvedValueOnce({ exitCode: 0, stdout: "", stderr: "" });
+      await critique(baseWeaverResult);
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("compiled successfully"),
+        "critic",
+      );
+    });
+  });
+
+  describe("edge cases", () => {
+    it("handles success=false with null output (slice on null)", async () => {
+      const result = await critique({
+        ...baseWeaverResult,
+        success: false,
+        output: null as unknown as string,
+      });
+      expect(result.passed).toBe(false);
+      expect(result.feedback).toContain("Agent process failed");
+    });
+
+    it("handles success=false with undefined output", async () => {
+      const result = await critique({
+        ...baseWeaverResult,
+        success: false,
+        output: undefined as unknown as string,
+      });
+      expect(result.passed).toBe(false);
+      expect(result.feedback).toContain("Agent process failed");
+    });
+
+    it("truncates long output in failure feedback to 500 chars", async () => {
+      const longOutput = "x".repeat(2000);
+      const result = await critique({
+        ...baseWeaverResult,
+        success: false,
+        exitCode: 1,
+        output: longOutput,
+      });
+      expect(result.passed).toBe(false);
+      expect(result.feedback.length).toBeLessThan(1000);
+      expect(result.feedback).toContain("xxx");
+    });
+
+    it("handles git status with trailing empty lines", async () => {
+      mockGitStatus(" M a.ts\n\n\n");
+      existsSyncMock.mockReturnValue(false);
+      const result = await critique(baseWeaverResult);
+      expect(result.passed).toBe(true);
+      expect(result.feedback).toContain("Changed files: 1");
+    });
+
+    it("fails when output contains only non-printable / zero-width characters", async () => {
+      const result = await critique({
+        ...baseWeaverResult,
+        output: "\0\0\0",
+      });
+      expect(result.passed).toBe(false);
+      expect(result.feedback).toBe("Agent produced no meaningful output.");
+    });
+  });
   describe("Check 1 — exit code", () => {
     it("fails when agent process fails with non-zero exit code", async () => {
       const result = await critique({ ...baseWeaverResult, success: false, exitCode: 1 });
@@ -112,6 +201,22 @@ describe("critique", () => {
       });
       expect(result.passed).toBe(false);
       expect(result.feedback).toContain("error ts9999");
+    });
+
+    it("matches patterns case-insensitively", async () => {
+      const upper = await critique({ ...baseWeaverResult, output: "ERROR TS9999" });
+      expect(upper.passed).toBe(false);
+      expect(upper.feedback).toContain("ERROR TS9999");
+
+      const mixed = await critique({ ...baseWeaverResult, output: "ReferenceError" });
+      expect(mixed.passed).toBe(false);
+    });
+
+    it("does not match normal output without error patterns", async () => {
+      mockGitStatus("");
+      existsSyncMock.mockReturnValue(false);
+      const result = await critique({ ...baseWeaverResult, output: "All good. No errors here." });
+      expect(result.passed).toBe(true);
     });
   });
 
@@ -193,6 +298,34 @@ describe("critique", () => {
         (r) => Array.isArray(r.value) && r.value[0] === "npx",
       );
       expect(tscCalls).toHaveLength(0);
+    });
+
+    it("handles tsc execa rejection gracefully (logger.warn path)", async () => {
+      mockGitStatus("");
+      existsSyncMock.mockReturnValue(true);
+      execaMock
+        .mockResolvedValueOnce({ exitCode: 0, stdout: "", stderr: "" })
+        .mockRejectedValueOnce(new Error("ENOENT tsc not found"));
+      const { logger } = await import("../utils/logger.js");
+      const result = await critique(baseWeaverResult);
+      expect(result.passed).toBe(true);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("typecheck compilation"),
+        "critic",
+      );
+    });
+
+    it("uses custom cwd for tsc typecheck", async () => {
+      mockGitStatus("");
+      existsSyncMock.mockReturnValue(true);
+      execaMock
+        .mockResolvedValueOnce({ exitCode: 0, stdout: "", stderr: "" })
+        .mockResolvedValueOnce({ exitCode: 0, stdout: "", stderr: "" });
+      await critique(baseWeaverResult, "/custom/path");
+      expect(execaMock).toHaveBeenCalledWith("npx", ["tsc", "--noEmit"], {
+        reject: false,
+        cwd: "/custom/path",
+      });
     });
   });
 

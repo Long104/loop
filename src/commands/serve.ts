@@ -4,7 +4,7 @@ import { html } from "hono/html";
 import { dbService } from "../db/index.js";
 import { logger } from "../utils/logger.js";
 import { getLoopDir } from "../utils/config.js";
-import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { execa } from "execa";
 import pc from "picocolors";
@@ -71,32 +71,6 @@ app.get("/api/tasks/:status", (c) => {
   }
   const tasks = dbService.getTasksByStatus(status as any);
   return c.json({ ok: true, tasks });
-});
-
-// ─── API: DB info (postgres tab) ───────────────────────────────────────
-
-app.get("/api/db", (c) => {
-  const db = dbService.getDb();
-  const tables = db.prepare(
-    `SELECT name FROM sqlite_master WHERE type='table' ORDER BY name`
-  ).all() as { name: string }[];
-
-  const dbInfo = tables.map((t: { name: string }) => {
-    const count = (db.prepare(`SELECT COUNT(*) as cnt FROM "${t.name}"`).get() as any).cnt;
-    const cols = db.pragma(`table_info("${t.name}")`) as any[];
-    return {
-      name: t.name,
-      rowCount: count,
-      columns: cols.map((c: any) => ({
-        name: c.name,
-        type: c.type,
-        notNull: !!c.notnull,
-        pk: !!c.pk,
-      })),
-    };
-  });
-
-  return c.json({ ok: true, db: dbInfo });
 });
 
 // ─── Layout ────────────────────────────────────────────────────────────
@@ -222,19 +196,6 @@ const layout = (title: string, activeTab: string, content: any) => html`
     .stat-card .number { font-size: 2rem; font-weight: 700; }
     .stat-card .label { font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; text-transform: uppercase; }
 
-    /* Postgres table info */
-    .db-table-info {
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;
-    }
-    .db-table-info h3 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent); }
-    .db-table-info .row-count { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.5rem; }
-    .db-table-info table { font-size: 0.8rem; width: 100%; border-collapse: collapse; }
-    .db-table-info th, .db-table-info td {
-      padding: 0.3rem 0.6rem; text-align: left; border-bottom: 1px solid var(--border);
-    }
-    .db-table-info th { color: var(--muted); font-weight: 500; }
-    .db-table-info code { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
-
     /* Detail page */
     .detail-pre {
       font-family: 'JetBrains Mono', monospace; background: #0b0c16;
@@ -291,9 +252,6 @@ const layout = (title: string, activeTab: string, content: any) => html`
     </button>
     <button class="tab ${activeTab === 'failed' ? 'active' : ''}" data-tab="failed" onclick="switchTab('failed')">
       ❌ Failed<span class="badge-count" id="count-failed">0</span>
-    </button>
-    <button class="tab ${activeTab === 'postgres' ? 'active' : ''}" data-tab="postgres" onclick="switchTab('postgres')">
-      🗄️ Postgres
     </button>
     <button class="tab ${activeTab === 'stats' ? 'active' : ''}" data-tab="stats" onclick="switchTab('stats')">
       📊 Stats
@@ -432,34 +390,6 @@ const layout = (title: string, activeTab: string, content: any) => html`
       updateCounts();
     });
 
-    // ─── Postgres tab: load DB info ───────────────────────────────────
-    document.querySelector('.tab[data-tab="postgres"]')?.addEventListener('click', function() {
-      const container = document.getElementById('postgres-content');
-      if (!container || container.dataset.loaded) return;
-      container.dataset.loaded = 'true';
-      container.innerHTML = '<p style="color:var(--muted)">Loading database info...</p>';
-      fetch('/api/db')
-        .then(r => r.json())
-        .then(data => {
-          if (!data.ok) { container.innerHTML = '<p style="color:var(--red)">Failed to load DB info.</p>'; return; }
-          let html = '';
-          for (const table of data.db) {
-            html += '<div class="db-table-info">';
-            html += '<h3>' + escHtml(table.name) + '</h3>';
-            html += '<div class="row-count">' + table.rowCount + ' rows</div>';
-            html += '<table><thead><tr><th>Column</th><th>Type</th><th>Not Null</th><th>PK</th></tr></thead><tbody>';
-            for (const col of table.columns) {
-              html += '<tr><td><code>' + escHtml(col.name) + '</code></td><td>' + escHtml(col.type) + '</td><td>' + (col.notNull ? '✅' : '—') + '</td><td>' + (col.pk ? '✅' : '—') + '</td></tr>';
-            }
-            html += '</tbody></table></div>';
-          }
-          container.innerHTML = html;
-        })
-        .catch(err => {
-          container.innerHTML = '<p style="color:var(--red)">Error: ' + err.message + '</p>';
-        });
-    });
-
     // ─── Utility ───────────────────────────────────────────────────────
     function escHtml(s) {
       if (!s) return '';
@@ -506,13 +436,6 @@ app.get("/", (c) => {
     <!-- ─── Failed Tab ────────────────────────────────────────────── -->
     <div class="tab-content" id="tab-failed">
       ${renderTaskTable(failed, "failed")}
-    </div>
-
-    <!-- ─── Postgres Tab ──────────────────────────────────────────── -->
-    <div class="tab-content" id="tab-postgres">
-      <div id="postgres-content">
-        <p style="color:var(--muted);margin-bottom:1rem;">Loading database info...</p>
-      </div>
     </div>
 
     <!-- ─── Stats Tab ─────────────────────────────────────────────── -->
@@ -675,11 +598,6 @@ app.get("/task/:id", (c) => {
 
   return c.html(layout(task.id, "todo", pageContent));
 });
-
-// ─── Postgres tab JSON endpoint + initial load ─────────────────────────
-
-// The postgres tab loads via JS fetch on first click
-// We also serve the initial HTML for server-rendered fallback
 
 // ─── Start server ───────────────────────────────────────────────────────
 

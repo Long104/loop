@@ -35,7 +35,7 @@ export async function critique(
   if (!success) {
     return {
       passed: false,
-      feedback: `Agent process failed with exit code ${exitCode}. Output summary: ${output.slice(-500)}`,
+      feedback: `Agent process failed with exit code ${exitCode}. Output summary: ${(output || "").slice(-500)}`,
     };
   }
 
