@@ -3,6 +3,11 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { logger } from "../utils/logger.js";
 
+interface PackageJson {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
+
 export interface StrategistResult {
   task: string;
   skills: string[];
@@ -120,7 +125,7 @@ function autoDetectSkills(cwd?: string): string[] {
     const pkgPath = join(cwd || process.cwd(), "package.json");
     if (!existsSync(pkgPath)) return [];
 
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
+    const pkg = JSON.parse(readFileSync(pkgPath, { encoding: "utf-8" })) as PackageJson;
     const allDeps = {
       ...(pkg.dependencies || {}),
       ...(pkg.devDependencies || {}),
