@@ -371,7 +371,8 @@ const layout = (title: string, activeTab: string, content: any) => html`
       if (activeTab !== tab && tab !== 'todo' && tab !== 'running') return;
       const content = document.getElementById('tab-' + tab);
       if (!content) return;
-      fetch('/api/tasks/' + tab)
+      const apiStatus = tab === 'todo' ? 'pending' : tab;
+      fetch('/api/tasks/' + apiStatus)
         .then(r => r.json())
         .then(data => {
           if (!data.ok) return;
@@ -400,14 +401,15 @@ const layout = (title: string, activeTab: string, content: any) => html`
 
       let rows = '';
       for (const t of tasks) {
+        const tid = t.id;
         const actions = '<div class="btn-group">' +
-          (canCancel ? '<button class="btn btn-cancel" data-action="cancel" data-id="' + t.id + '" onclick="taskAction(\'' + t.id + '\',\'cancel\')">Cancel</button>' : '') +
-          (canDelete ? '<button class="btn btn-delete" data-action="delete" data-id="' + t.id + '" onclick="taskAction(\'' + t.id + '\',\'delete\')">Delete</button>' : '') +
-          (canView ? '<a href="/task/' + t.id + '" class="btn btn-view">Logs</a>' : '') +
+          (canCancel ? '<button class="btn btn-cancel" data-action="cancel" data-id="' + tid + '" onclick="taskAction(' + "'" + tid + "'" + ',' + "'" + 'cancel' + "'" + ')">Cancel</button>' : '') +
+          (canDelete ? '<button class="btn btn-delete" data-action="delete" data-id="' + tid + '" onclick="taskAction(' + "'" + tid + "'" + ',' + "'" + 'delete' + "'" + ')">Delete</button>' : '') +
+          (canView ? '<a href="/task/' + tid + '" class="btn btn-view">Logs</a>' : '') +
           '</div>';
 
-        rows += '<tr class="task-row" data-task-id="' + t.id + '">' +
-          '<td><span class="task-id">' + t.id + '</span></td>' +
+        rows += '<tr class="task-row" data-task-id="' + tid + '">' +
+          '<td><span class="task-id">' + tid + '</span></td>' +
           '<td><span class="badge badge-' + status + '">' + status + '</span></td>' +
           '<td><div class="task-desc" title="' + escHtml(t.task) + '">' + escHtml(t.task) + '</div><div class="task-dir">' + escHtml(t.directory || '') + '</div></td>' +
           '<td><span class="prio-badge">P' + (t.priority || 0) + '</span></td>' +
