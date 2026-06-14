@@ -28,7 +28,7 @@ const CONFIG_PATH = join(LOOP_DIR, "config.yaml");
 export const DEFAULT_CONFIG: LoopConfig = {
   workers: 3,
   default_agent: "opencode",
-  fallback_agent: "claude",
+  fallback_agent: "claude-code",
   skill_sources: [
     "~/.loop/skills",
     ".opencode/skills",

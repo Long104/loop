@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "start": "tsx src/index.ts",
-    "build": "tsc",
+    "build": "tsc && pnpm run copy:schema",
+    "copy:schema": "cp src/db/schema.sql dist/db/schema.sql",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

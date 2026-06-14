@@ -10,11 +10,11 @@ export async function historyCommand(): Promise<void> {
   }
   
   console.log(pc.bold("\nTask Run History:\n"));
-  console.log(pc.gray("ID         │ Project      │ Status   │ Created At          │ Task"));
-  console.log(pc.gray("───────────┼──────────────┼──────────┼─────────────────────┼──────────────────────────────"));
+  console.log(pc.gray("ID               │ Project      │ Status   │ Created At          │ Task"));
+  console.log(pc.gray("─────────────────┼──────────────┼──────────┼─────────────────────┼──────────────────────────────"));
   
   for (const row of history) {
-    const id = row.id.padEnd(10).slice(0, 10);
+    const id = row.id.padEnd(16).slice(0, 16);
     const project = row.project.padEnd(12).slice(0, 12);
     
     let statusColor = pc.gray;
