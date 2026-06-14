@@ -15,6 +15,7 @@ export interface LoopConfig {
   auto_load_skills: boolean;
   max_retries: number;
   timeout_minutes: number;
+  strategist_mode: "heuristic" | "ai" | "hybrid";
   agent?: {
     default: string;
     backends: Record<string, AgentBackend>;
@@ -37,6 +38,7 @@ export const DEFAULT_CONFIG: LoopConfig = {
   auto_load_skills: true,
   max_retries: 2,
   timeout_minutes: 10,
+  strategist_mode: "hybrid",
   agent: {
     default: "opencode",
     backends: {

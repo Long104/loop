@@ -108,8 +108,14 @@ export async function executePipeline(
       case "explicit":
         logger.info(`Using explicit skills: ${strategy.skills.join(", ")}`, "strategist");
         break;
-      case "auto-detect":
-        logger.info(`Auto-detected skills from project + keywords: ${strategy.skills.join(", ")}`, "strategist");
+      case "heuristic":
+        logger.info(`Heuristic detected skills: ${strategy.skills.join(", ")}`, "strategist");
+        break;
+      case "ai":
+        logger.info(`AI Strategist selected: ${strategy.skills.join(", ")}`, "strategist");
+        break;
+      case "hybrid":
+        logger.info(`Hybrid strategy selected: ${strategy.skills.join(", ")}`, "strategist");
         break;
       case "none":
         logger.info("No skills auto-detected. Running without skill context.", "strategist");
