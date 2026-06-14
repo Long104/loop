@@ -1,0 +1,37 @@
+# ─── Loop Orchestrator — Render Deployment ──────────────────────────────────
+#
+# Deploy as a Render Web Service: https://render.com
+#
+# Usage:
+#   1. Push this repo to GitHub
+#   2. Create a new Web Service on Render, connect the repo
+#   3. Render will detect this file automatically
+#   4. Set environment variables in Render dashboard
+#
+# Alternative: use Render CLI
+#   brew install render-oss/render/render
+#   render deploy --service loop
+#
+
+services:
+  - type: web
+    name: loop-orchestrator
+    runtime: node
+    plan: starter  # upgrade to standard for more CPU/RAM
+    region: singapore  # closest to Thailand
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENCODE_API_KEY
+        sync: false  # set manually in dashboard
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+    disk:
+      name: loop-data
+      mountPath: /root/.loop
+      sizeGB: 1  # SQLite DB + logs + skills

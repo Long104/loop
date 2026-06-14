@@ -1,0 +1,32 @@
+# ─── Loop Orchestrator — Docker Compose ────────────────────────────────────
+#
+# Usage:
+#   docker compose up -d          # start worker pool + dashboard
+#   docker compose logs -f        # tail logs
+#   docker compose down           # stop
+#
+# Web dashboard: http://localhost:3784
+#
+
+services:
+  loop:
+    build: .
+    container_name: loop-orchestrator
+    restart: unless-stopped
+    ports:
+      - "3784:3784"
+    volumes:
+      # Persistent state: SQLite DB, config.yaml, skills/, logs
+      - loop-data:/root/.loop
+      # Mount your project repos here so workers can operate on them
+      # - ~/projects:/projects:rw
+    environment:
+      - NODE_ENV=production
+      # Agent API keys (set in .env or inline)
+      - OPENCODE_API_KEY=${OPENCODE_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    command: ["sh", "-c", "node dist/index.js start --workers 3 & node dist/index.js serve"]
+
+volumes:
+  loop-data:

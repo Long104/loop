@@ -30,6 +30,12 @@ function countByStatus(tasks: any[], status: string): number {
 
 const app = new Hono();
 
+// ─── Health check (for Docker/Render) ───────────────────────────────────
+
+app.get("/api/health", (c) => {
+  return c.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
 // ─── API: Cancel task ──────────────────────────────────────────────────
 
 app.post("/api/tasks/:id/cancel", async (c) => {
