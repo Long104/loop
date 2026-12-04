@@ -1,9 +1,9 @@
 import { dbService } from "../db/index.js";
 import { executePipeline } from "../pipeline/executor.js";
 import { logger } from "../utils/logger.js";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { getLoopDir, readConfig } from "../utils/config.js";
-import { writeFileSync, unlinkSync, readdirSync, rmSync } from "node:fs";
+import { writeFileSync, unlinkSync, readdirSync, rmSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 const LOOP_DIR = getLoopDir();
@@ -27,23 +27,37 @@ const PID_FILE = join(LOOP_DIR, `worker.${WORKER_INDEX}.pid`);
 // If the worker was killed mid-task, the Git worktree created by
 // executePipeline() will be orphaned. Scan and clean any that remain.
 //
+// Worktrees are created as siblings of the target directory, so we scan:
+//   1. $HOME — for worktrees created relative to ~
+//   2. Known workspace roots that commonly serve as worktree parents
+//
 async function cleanStaleWorktrees(): Promise<void> {
-  try {
-    const home = homedir();
-    const entries = readdirSync(home, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.isDirectory() && entry.name.includes("-worktree-loop-task-")) {
-        const fullPath = join(home, entry.name);
-        logger.info(`Cleaning stale worktree: ${fullPath}`, "worker");
-        try {
-          rmSync(fullPath, { recursive: true, force: true });
-        } catch {
-          // If removal fails (e.g. busy), skip
+  // Directories to scan for orphaned worktrees
+  const scanDirs: string[] = [homedir()];
+
+  // Discover sibling directories of known git repos under ~/satori/
+  const satoriDir = join(homedir(), "satori");
+  if (existsSync(satoriDir)) {
+    scanDirs.push(satoriDir);
+  }
+
+  for (const scanDir of scanDirs) {
+    try {
+      const entries = readdirSync(scanDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory() && entry.name.includes("-worktree-loop-task-")) {
+          const fullPath = join(scanDir, entry.name);
+          logger.info(`Cleaning stale worktree: ${fullPath}`, "worker");
+          try {
+            rmSync(fullPath, { recursive: true, force: true });
+          } catch {
+            // If removal fails (e.g. busy), skip
+          }
         }
       }
+    } catch {
+      // If directory is not readable, skip
     }
-  } catch {
-    // If homedir is not readable, skip cleanup
   }
 }
 
